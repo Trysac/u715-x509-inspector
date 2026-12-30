@@ -1,26 +1,13 @@
-# Project record
+# Project
 
 ## Objective
 
-Explains X.509 certificates and chains from PEM or DER: names, extensions, validity, weak algorithms and wrong chain order
+Load X.509 certificates from PEM (one or more blocks) or DER and report names, validity, extensions, weak RSA keys, SHA-1/MD5 signatures, hostname matching, chain order and link signature verification. The command-line program returns 0 for no findings, 1 for findings and 2 for an error.
 
 ## Scope
 
-- In scope: the public API documented in [README.md](../README.md), documented and tested.
-- Out of scope: anything that needs dependencies or I/O without an accepted ADR.
+The library crate `x509_inspector` provides `load`, `Report`, `Certificate`, `Chain`, `Finding`, `Severity` and `InspectError`; `cli::run` drives the executable. Certificates are parsed with `x509-parser`; JSON output uses `serde_json`. The chain checker reorders certificates from leaf to root and verifies each link's signature with the next certificate's public key. Hostname matching uses DNS subject alternative names only, with a wildcard allowed only as the left-most label and matching exactly one label.
 
-## Timeline
+## Out of scope
 
-| Date | Event |
-|---|---|
-| 2026 | Repository created from the factory utility template. |
-
-## Effort metrics
-
-Measured values only; a value that has not been measured stays "pending measurement".
-
-| Metric | Value |
-|---|---|
-| Tokens (input / output) | pending measurement |
-| Hours (human) | pending measurement |
-| Cost (USD) | pending measurement |
+Connecting to servers, revocation checking, trust stores and creating certificates.

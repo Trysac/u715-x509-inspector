@@ -1,31 +1,26 @@
 # Architecture
 
-## Purpose
+`x509-inspector` is a Rust library and command-line tool for inspecting X.509
+certificates and chains. It uses the `x509-parser` crate for ASN.1 parsing and
+cryptographic signature verification: the `verify` feature of `x509-parser` is
+enabled in this build, so `Chain::check` verifies each link's signature with
+the public key of the next certificate in the chain.
 
-`trysac-x509-inspector` is a small, dependency-free Rust library: Explains X.509 certificates and chains from PEM or DER: names, extensions, validity, weak algorithms and wrong chain order
+## Modules
 
-## Shape
+- `cert`: `Certificate` struct and `load` function; parsing PEM/DER,
+  extracting fields, extension decoding, hostname matching.
+- `reporting`: `Report`, `Finding`, `Severity`, `InspectError`.
+- `chain_check`: `Chain::check` for ordering and signature validation.
+- `cli`: command-line parsing and output formatting.
 
-```text
-caller code --> crate x509_inspector (src/lib.rs)
-                    |
-                    +-- pure functions, no I/O, no global mutable state
-                    +-- private modules under src/ (optional)
-```
+## Design Decisions
 
-- **Public API**: every `pub` item reachable from `src/lib.rs`. Private modules and `pub(crate)` items
-  may change without a major version.
-- **Errors**: invalid input returns `Err` with the crate's `Error` enum (`#[non_exhaustive]`, so new
-  variants are not breaking). The library never panics on input, prints or exits.
-- **Side effects**: none. If a feature needs I/O, accept a trait (`std::io::Read` or a small custom
-  one) instead of opening resources, and record the choice in an ADR.
-- **Safety**: `unsafe` code is forbidden by the crate's lints.
-
-## Quality contract
-
-`scripts/check` is the single definition of the gates; `fabrica.json` tells the factory and CI
-how to run it. See [TESTING.md](TESTING.md).
-
-## Decisions
-
-Architecture decisions are recorded in [decisions/](decisions/) as numbered ADRs.
+- Each `Certificate` stores raw DER of the full certificate, TBS, signature, and
+  subject public key. This allows on-demand fingerprinting and signature
+  verification without holding a borrowed parse result.
+- Hostname matching is implemented per RFC 6125 (wildcard only in left-most
+  label, one label only).
+- CLI takes `--now` as ISO 8601 UTC (`YYYY-MM-DDTHH:MM:SSZ`) and converts to
+  Unix timestamp.
+- Exit codes follow the spec: 0, 1, 2.
