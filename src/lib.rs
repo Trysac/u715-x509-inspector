@@ -1,36 +1,31 @@
-// The README is the crate documentation, so its usage example runs as a doc test.
-#![doc = include_str!("../README.md")]
-#![warn(missing_docs)]
+//! # x509-inspector
+//!
+//! Inspect X.509 certificates and chains: names, validity, extensions, weak algorithms,
+//! and chain ordering.
+//!
+//! The main entry point is [`load`] to parse certificates from PEM or DER.
+//! Use [`Certificate::matches_host`] for hostname validation and [`Chain::check`] for
+//! chain ordering and signature status.
+//!
+//! # Example
+//!
+//! ```rust
+//! use x509_inspector::{load, Report};
+//! use rcgen::generate_simple_self_signed;
+//!
+//! let generated = generate_simple_self_signed(vec!["example.test".to_string()]).unwrap();
+//! let der = generated.cert.der();
+//! let certs = load(der.as_ref()).unwrap();
+//! assert_eq!(certs.len(), 1);
+//! let report = Report::of(&certs[0], 0).unwrap();
+//! println!("{}", report.subject);
+//! ```
 
-use std::fmt;
+pub mod cert;
+pub mod chain_check;
+pub mod cli;
+pub mod reporting;
 
-/// Why an input was rejected.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum Error {
-    /// The input is empty or holds only whitespace.
-    Blank,
-}
-
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Blank => f.write_str("input is blank"),
-        }
-    }
-}
-
-impl std::error::Error for Error {}
-
-/// Trims surrounding whitespace and lower-cases the text.
-///
-/// # Errors
-///
-/// Returns [`Error::Blank`] when nothing is left after trimming, instead of an empty string.
-pub fn normalize(input: &str) -> Result<String, Error> {
-    let trimmed = input.trim();
-    if trimmed.is_empty() {
-        return Err(Error::Blank);
-    }
-    Ok(trimmed.to_lowercase())
-}
+pub use cert::{Certificate, load};
+pub use chain_check::{Chain, ChainResult};
+pub use reporting::{Finding, InspectError, Report, Severity};

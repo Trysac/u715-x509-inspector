@@ -3,33 +3,21 @@
 ## Running
 
 ```sh
-cargo test                                                # unit, integration, property and doc tests
-cargo llvm-cov                                            # the same with a coverage summary
-cargo run --locked --manifest-path scripts/check/Cargo.toml   # every gate, as CI and the factory run it
+cargo test
+cargo llvm-cov
+cargo run --locked --manifest-path scripts/check/Cargo.toml
 ```
 
 ## Policy
 
-- Line coverage of the library (measured by `cargo llvm-cov`) must stay at or above 80 %; the gate
-  fails below it.
-- Integration tests in `tests/` exercise the public API only. They assert every observable effect:
-  returned values, returned errors (`assert_eq!(f(x), Err(Error::...))`) and their messages.
-- Property tests (`proptest!`) state invariants such as idempotence or round trips; the README
-  example runs as a doc test.
-- Each bug fix starts with a failing test that reproduces it.
-- Tests are deterministic: no network, no wall clock, no dependence on test order.
+Tests are deterministic: they use no network, do not depend on the wall clock, and do not depend on test order. Fixtures are created in-process with `rcgen` and fixed dates; no private keys are stored in the repository. Every bug fix starts with a test that reproduces it.
 
 ## Tiers
 
-- Local tier (every gate run, coverage measured here): unit, integration, property and doc tests, plus
-  conformance on small fixtures kept in the repository.
-- CI tier: conformance that needs an external tool or a download. Start the file under `tests/` with
-  `#![cfg(feature = "conformance")]`; `scripts/check` enables the `conformance` feature only when
-  `FABRICA_CI=1`, while clippy always compiles it. The CI `conformance` job sets `FABRICA_CI=1` and runs
-  the full suite. Tools are installed by the optional `ci/conformance-setup.sh` (bash, CI only; verify
-  every download against a pinned SHA-256), and tests skip cleanly when their tool is missing.
+All tests run locally with `cargo test`. They use no network and no external service.
 
 ## Layout
 
-Integration tests live in `tests/`, one file per area; private helpers may have `#[cfg(test)]` unit
-tests next to them. Fixtures and golden files go in `tests/fixtures/`.
+Unit tests live next to the code in `src/cert.rs` and `src/chain_check.rs`. They cover PEM and DER loading, hostname matching, extension decoding, RSA key-size extraction, signature algorithm naming, SHA-256 fingerprints, validity and weakness findings, chain ordering, missing intermediates, wrong order, signature mismatches, loops, unrelated certificates and failed self-signatures.
+
+Integration tests live in `tests/`: `tests/api.rs` exercises the public library API, `tests/cli.rs` starts the built executable via Cargo's `CARGO_BIN_EXE_*` environment variable and checks exit codes and output, and `tests/property.rs` uses `proptest` to check that arbitrary input to `load` does not panic.

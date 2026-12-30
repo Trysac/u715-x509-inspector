@@ -1,24 +1,25 @@
-# Security notes
+# Security
 
-## Threat model
+`x509-inspector` is a passive inspection tool; it does not establish trust. `anchored: true` only indicates that the last certificate is self-signed and its own signature verifies; it does not mean the holder is trusted.
 
-`trysac-x509-inspector` is a pure library without I/O. The main risks are:
+## Threat Model
 
-- **Supply chain**: a compromised dependency or CI action. Mitigation: standard library only,
-  `Cargo.lock` with crates.io checksums and `--locked` builds, `cargo-audit` (RustSec) and
-  OSV-Scanner in the gates, Dependabot weekly updates, actions pinned by commit SHA, minimal
-  workflow permissions.
-- **Leaked secrets**: tokens committed by mistake. Mitigation: `gitleaks` runs in the local gates
-  and in CI; `.env` files are git-ignored.
-- **Insecure code**: memory unsafety, disabled TLS verification, command injection. Mitigation:
-  `unsafe_code = "forbid"` in `Cargo.toml`, clippy with `-D warnings`, and the factory's Semgrep
-  rules (`.semgrep/factory-rules.yml`, `nosemgrep` ignored); fix the code instead of silencing it.
-- **Untrusted input**: callers may pass hostile strings. Mitigation: validate input and return
-  explicit errors; never panic on input; never spawn a shell with untrusted data.
+Defended:
 
-## Publishing
+- Untrusted certificate bytes are parsed as data with the memory-safe `x509-parser` crate. The test suite includes a property test that passes arbitrary bytes to `load` and checks that it does not panic.
+- The tool does not connect to servers or execute certificate contents.
+- Hostname checks use only DNS subject alternative names. A wildcard is valid only as the left-most label and covers exactly one label.
+- Expiry, weak RSA key size, SHA-1/MD5 signature algorithms and unknown critical extensions are reported as findings.
+- Chain links are verified with `x509-parser`'s signature verification. A signature algorithm the parser cannot verify is reported as `X509011` rather than accepted.
 
-Releases are git tags; publishing to crates.io needs a registry token, which is never stored in the
-repository.
+Not defended:
 
-To report a vulnerability, see [SECURITY.md](../SECURITY.md).
+- Trust establishment, trust stores and revocation (CRL or OCSP).
+- Any network interaction or server probing.
+- Certificate creation or private key handling.
+- Input size limits. The whole input is read into memory and every PEM block is decoded, so callers accepting untrusted uploads must limit the size first.
+- Resource exhaustion beyond the parser's memory-safety properties.
+
+## Reporting Vulnerabilities
+
+Please report security issues privately to the maintainers.
